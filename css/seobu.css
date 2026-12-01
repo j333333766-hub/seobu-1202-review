@@ -1,0 +1,21 @@
+.helper { border-left: 6px solid var(--gr); }
+.helper h2, #trouble h2 { margin: 0 0 10px; font-size: 20px; }
+.helper ul { margin: 6px 0 14px; padding-left: 20px; }
+.helper li + li { margin-top: 4px; }
+.helper h3 { margin: 14px 0 6px; font-size: 16px; color: var(--gr); }
+.tbl { overflow-x: auto; }
+.tbl table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.tbl th, .tbl td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.tbl th { background: #f7f4ec; white-space: nowrap; }
+.tbl td.t { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.helper .tbl td:nth-child(2) { white-space: nowrap; }
+.tbl tr.rest td { background: #f5f8fc; color: var(--soft); }
+.step-head .time { margin-left: auto; flex: 0 0 auto; font-size: 13px; font-weight: 700; color: var(--c); border: 1px solid var(--c); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.step, .helper, #trouble { scroll-margin-top: 10px; }
+@media (max-width: 520px) {
+  .step-head { flex-wrap: wrap; }
+  .step-head > div { flex: 1 1 60%; }
+  .step-head .time { margin-left: 50px; }
+  .helper .tbl table { min-width: 560px; }
+}
+.step > .tasks { margin-top: 14px; }

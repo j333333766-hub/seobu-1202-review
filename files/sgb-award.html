@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEIS 수상경력 데이터 통합 도구 (최종 수정판)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
+            margin: 20px;
+            background-color: #f4f6f8;
+            color: #333;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+        }
+        .upload-area {
+            border: 2px dashed #3498db;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            background-color: #ecf0f1;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            margin-bottom: 20px;
+        }
+        .upload-area:hover {
+            background-color: #d6eaf8;
+        }
+        .upload-area p {
+            font-size: 1.2em;
+            color: #7f8c8d;
+        }
+        #fileInput {
+            display: none;
+        }
+        .status-msg {
+            text-align: center;
+            font-weight: bold;
+            color: #2980b9;
+            margin: 10px 0;
+            min-height: 24px;
+        }
+        .btn-group {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 1em;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            transition: background 0.3s;
+        }
+        .btn-download {
+            background-color: #27ae60;
+            color: white;
+            display: none;
+        }
+        .btn-download:hover {
+            background-color: #219150;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            font-size: 0.9em;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: center;
+            vertical-align: middle;
+        }
+        th {
+            background-color: #34495e;
+            color: white;
+            position: sticky;
+            top: 0;
+            white-space: nowrap;
+        }
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .text-left {
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>NEIS 수상경력 데이터 통합 도구</h1>
+    <p style="text-align: center; color: #666;">학교명 오인 삭제 오류 수정 (모든 수상내역 보존)</p>
+    
+    <div class="upload-area" id="dropZone">
+        <p>여기로 수상경력 엑셀 파일(.xlsx)들을 드래그하거나 클릭하여 업로드하세요.</p>
+        <input type="file" id="fileInput" accept=".xlsx, .xls" multiple>
+    </div>
+
+    <div class="status-msg" id="statusMsg"></div>
+
+    <div class="btn-group">
+        <button id="downloadBtn" class="btn-download" onclick="downloadExcel()">엑셀 파일 다운로드</button>
+    </div>
+
+    <div id="resultArea"></div>
+</div>
+
+<script>
+    let processedData = [];
+
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const statusMsg = document.getElementById('statusMsg');
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.style.backgroundColor = '#d6eaf8'; });
+    dropZone.addEventListener('dragleave', (e) => { e.preventDefault(); dropZone.style.backgroundColor = '#ecf0f1'; });
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.style.backgroundColor = '#ecf0f1';
+        if (e.dataTransfer.files.length > 0) handleFiles(e.dataTransfer.files);
+    });
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) handleFiles(e.target.files);
+    });
+
+    function readFileAsync(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                    resolve({ name: file.name, data: jsonData });
+                } catch (err) { reject(err); }
+            };
+            reader.onerror = reject;
+            reader.readAsArrayBuffer(file);
+        });
+    }
+
+    async function handleFiles(fileList) {
+        statusMsg.textContent = `${fileList.length}개의 파일을 분석 중입니다...`;
+        processedData = []; 
+        document.getElementById('resultArea').innerHTML = "";
+        document.getElementById('downloadBtn').style.display = 'none';
+
+        try {
+            const promises = Array.from(fileList).map(file => readFileAsync(file));
+            const filesData = await Promise.all(promises);
+
+            let allItems = [];
+            filesData.forEach(fileObj => {
+                const fileItems = parseRows(fileObj.data);
+                allItems.push(...fileItems);
+            });
+
+            processedData = allItems;
+            statusMsg.textContent = `총 ${processedData.length}건의 수상 실적이 취합되었습니다.`;
+
+            renderTable();
+            document.getElementById('downloadBtn').style.display = 'inline-block';
+
+        } catch (err) {
+            console.error(err);
+            statusMsg.textContent = "오류: 파일을 처리하는 중 문제가 발생했습니다.";
+            statusMsg.style.color = "red";
+        }
+    }
+
+    function parseRows(rows) {
+        const items = [];
+        let cGrade = ""; 
+        let cClass = ""; 
+
+        // 1. 현재 학년/반 정보 추출
+        const classInfoRegex = /(\d+)학년\s*(\d+)반/;
+        for (let i = 0; i < Math.min(rows.length, 30); i++) {
+            const cellValue = rows[i] ? rows[i][0] : "";
+            if (typeof cellValue === 'string' && classInfoRegex.test(cellValue)) {
+                const match = cellValue.match(classInfoRegex);
+                cGrade = match[1];
+                cClass = match[2];
+                break;
+            }
+        }
+
+        // 2. 동적 컬럼 매핑 (Header Finding)
+        // "수상명"과 "수상연월일"이 포함된 행을 헤더로 간주
+        let headerIndex = -1;
+        let colMap = {
+            rGrade: 0, rSemester: 1, no: 2, name: 3, 
+            award: 4, rank: 5, date: 6, issuer: 7, participants: 8
+        };
+
+        for (let i = 0; i < Math.min(rows.length, 30); i++) {
+            const row = rows[i] || [];
+            // 공백 제거한 문자열로 검사
+            const rowStr = row.join("").replace(/\s/g, '');
+            if (rowStr.includes("수상명") && rowStr.includes("수상연월일")) {
+                headerIndex = i;
+                
+                // 해당 행을 기준으로 컬럼 인덱스 다시 찾기 (혹시 순서가 다르거나 숨김 열이 있을 경우 대비)
+                // 하지만 보통 수상경력 서식은 고정적이므로, 위 기본 매핑을 유지하되
+                // 필요시 여기서 row.indexOf(...) 로 매핑을 정교화할 수 있습니다.
+                break;
+            }
+        }
+
+        // 헤더를 못 찾으면 기본값 0에서 시작 (단, 이 경우에도 가비지 체크로 거름)
+        const startIndex = (headerIndex !== -1) ? headerIndex + 1 : 0;
+
+        let currentStudent = { no: "", name: "" };
+        let currentRGrade = "";    
+        let currentRSemester = ""; 
+
+        for (let i = startIndex; i < rows.length; i++) {
+            const row = rows[i] || [];
+            
+            // [중요] 쓰레기 행인지 확인 (페이지 번호 등)
+            if (isGarbage(row)) continue;
+
+            const getCol = (idx) => (row[idx] !== undefined && row[idx] !== null) ? String(row[idx]).trim() : "";
+            
+            const colRGrade = getCol(colMap.rGrade);
+            const colRSemester = getCol(colMap.rSemester);
+            const colNo = getCol(colMap.no);
+            const colName = getCol(colMap.name);
+            const colAward = getCol(colMap.award);
+            const colRank = getCol(colMap.rank);
+            const colDate = getCol(colMap.date);
+            const colIssuer = getCol(colMap.issuer);
+            const colParticipants = getCol(colMap.participants);
+
+            const isNumber = /^\d+$/.test(colNo);
+
+            // 상태 업데이트 (빈칸이면 위 내용 따라가기)
+            if (colRGrade !== "") currentRGrade = colRGrade;
+            if (colRSemester !== "") currentRSemester = colRSemester;
+
+            if (isNumber && colName.length > 0) {
+                currentStudent = { no: colNo, name: colName };
+            }
+
+            // [데이터 유효성 판단] 
+            // 수상명이나 날짜가 비어있지 않으면 유효한 수상실적으로 간주
+            // (학교명 필터링 때문에 삭제되지 않도록 주의)
+            if (colAward !== "" || colDate !== "") {
+                if (currentStudent.no !== "") {
+                    // 날짜 형식이 숫자로 올 경우(Excel serial date) 처리 가능하지만
+                    // 보통 csv 변환시 텍스트로 오거나, getCol이 문자로 변환함.
+                    
+                    items.push({
+                        "현재 학년": cGrade,
+                        "현재 반": cClass,
+                        "번 호": currentStudent.no,
+                        "성 명": currentStudent.name,
+                        "기록 학년": currentRGrade,
+                        "기록 학기": currentRSemester,
+                        "수 상 명": colAward,
+                        "등급(위)": colRank,
+                        "수상연월일": colDate,
+                        "수여기관": colIssuer,
+                        "참가대상(참가인원)": colParticipants
+                    });
+                }
+            } 
+        }
+        return items;
+    }
+
+    // [수정된 쓰레기 행 감지 로직]
+    function isGarbage(row) {
+        const rowStr = row.join("").replace(/\s/g, ''); // 공백 제거 문자열
+        const rawRowStr = row.join(" "); // 공백 유지 문자열
+
+        // 1. 헤더 반복 (학년, 반, 번호, 성명 등이 다시 나오는 경우)
+        if (rowStr.includes("등급(위)") && rowStr.includes("수여기관")) return true;
+        if (rowStr.includes("학년(학기)")) return true;
+
+        // 2. 바닥글 (페이지 번호) : "1 / 2" 같은 패턴
+        // 학교명(구월중학교)은 데이터(수여기관)에도 포함되므로, 
+        // **페이지 번호 패턴이 있을 때만** 학교명을 체크하거나, 
+        // 단순히 "학교명만" 있는 짧은 줄인지 확인해야 함.
+        
+        if (/\d+\s*\/\s*\d+/.test(rawRowStr)) return true; // "1 / 2" 패턴
+        
+        // 3. 사용자명, 학교생활기록부 등 시스템 텍스트
+        if (rowStr.includes("사용자명") || rowStr.includes("학교생활기록부")) return true;
+
+        return false;
+    }
+
+    function renderTable() {
+        const resultArea = document.getElementById('resultArea');
+        
+        let html = `<table><thead><tr>
+            <th>현재 학년</th><th>현재 반</th><th>번 호</th><th>성 명</th>
+            <th>기록 학년</th><th>기록 학기</th><th>수 상 명</th><th>등급(위)</th>
+            <th>수상연월일</th><th>수여기관</th><th>참가대상(참가인원)</th>
+        </tr></thead><tbody>`;
+
+        processedData.forEach(row => {
+            html += `<tr>
+                <td>${row["현재 학년"]}</td>
+                <td>${row["현재 반"]}</td>
+                <td>${row["번 호"]}</td>
+                <td>${row["성 명"]}</td>
+                <td>${row["기록 학년"]}</td>
+                <td>${row["기록 학기"]}</td>
+                <td class="text-left">${row["수 상 명"]}</td>
+                <td>${row["등급(위)"]}</td>
+                <td>${row["수상연월일"]}</td>
+                <td>${row["수여기관"]}</td>
+                <td class="text-left">${row["참가대상(참가인원)"]}</td>
+            </tr>`;
+        });
+
+        html += `</tbody></table>`;
+        resultArea.innerHTML = html;
+    }
+
+    function downloadExcel() {
+        if (processedData.length === 0) {
+            alert("다운로드할 데이터가 없습니다.");
+            return;
+        }
+
+        const worksheet = XLSX.utils.json_to_sheet(processedData);
+        
+        const wscols = [
+            {wch: 8}, {wch: 8}, {wch: 6}, {wch: 10}, 
+            {wch: 8}, {wch: 8}, 
+            {wch: 30}, {wch: 15}, {wch: 12}, {wch: 15}, {wch: 25}
+        ];
+        worksheet['!cols'] = wscols;
+
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "수상경력_취합");
+
+        XLSX.writeFile(workbook, "수상경력_정리.xlsx");
+    }
+</script>
+
+</body>
+</html>
