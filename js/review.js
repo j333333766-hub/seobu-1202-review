@@ -132,26 +132,7 @@ $('stats').append(...stats.map(([e, n, l]) => el('div', { class: 'stat' }, el('s
 [1, 2].forEach((p) => $('toc').append(el('div', { class: 'toc-part', style: `--c:${PART_COLOR[p]}` }, el('b', {}, PARTS[p]),
   el('div', { class: 'toc-row' }, STEPS.map((s, i) => (s.part === p ? el('a', { href: '#s-' + s.id }, (isNum(i) ? i + '. ' : '') + s.short) : null))))));
 $('toc').append(el('div', { class: 'toc-part', style: '--c:#00a363' }, el('b', {}, '도움'),
-  el('div', { class: 'toc-row' }, el('a', { href: '#helper' }, '보조강사 선생님께'), el('a', { href: '#trouble' }, '막힐 때 이렇게'))));
-
-const TRY = [
-  '<b>1단계</b>: AI소스변환기로 hwp를 HWPX·PDF로 바꾸고 한 파일로 합치기(「가상 공문·업무분장 5건」으로)',
-  '<b>5·6단계</b>: 시트 사본 만들기 → 승인, 웹 앱 배포까지 한 번',
-  '<b>7단계</b>: 공유 노트북을 내 노트북으로 복사하기',
-  '<b>10단계</b>: 분할앱(han.gl/PDF)의 「논서술형 분할」 화면과 명렬표 붙이는 곳 보기(시험지는 연수 때 열려요)',
-  '휴대폰에 <b>Gemini 앱</b>을 깔고 PC와 같은 구글 계정으로 로그인',
-];
-$('helper-body').append(
-  el('p', { style: 'margin:0' }, '연수 내용을 미리 보시라고 정리했어요. 아래 시간은 예정이라 현장에서 달라질 수 있어요.'),
-  el('h3', {}, '미리 해 보시면 좋은 것'),
-  el('ul', {}, TRY.map((h) => el('li', { html: h }))),
-  el('h3', {}, '진행 예정과 자주 막히는 곳'),
-  el('div', { class: 'tbl' }, el('table', {}, el('thead', {}, el('tr', {}, ['시각', '단계', '꼭 할 것', '자주 막히는 곳'].map((h) => el('th', {}, h)))),
-    el('tbody', {}, PLAN.map(([t, id, what, help]) => {
-      const i = STEPS.findIndex((s) => s.id === id);
-      return el('tr', { class: id ? '' : 'rest' }, el('td', { class: 't' }, t), el('td', {}, id ? el('a', { href: '#s-' + id }, (isNum(i) ? i + ' ' : '') + STEPS[i].tab) : ''), el('td', {}, what), el('td', {}, help));
-    })))),
-  el('p', { class: 'muted', style: 'margin-bottom:0' }, '특히 여럿이 한꺼번에 받고 변환하는 1단계, 배포·승인이 있는 6단계, 파일을 여러 번 옮기는 8단계와 10단계에서 손이 많이 필요해요.'));
+  el('div', { class: 'toc-row' }, el('a', { href: '#trouble' }, '막힐 때 이렇게'))));
 
 $('trouble-body').append(el('div', { class: 'tbl' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, '이럴 때'), el('th', {}, '이렇게'))),
   el('tbody', {}, TROUBLE.map(([a, b]) => el('tr', {}, el('td', {}, a), el('td', {}, b)))))));
