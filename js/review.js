@@ -103,7 +103,7 @@ function moodResult() {
 }
 function wall(b) {
   const list = READY ? (b.kind === 'idea' ? DATA.ideas : DATA.feels) || [] : [];
-  if (!list.length) return note(`💬 「${b.title}」 글은 연수가 끝난 뒤 이름 없이 여기에 실려요.`);
+  if (!list.length) return note(READY ? `💬 「${b.title}」에는 이번 연수에서 올라온 글이 없어요.` : `💬 「${b.title}」 글은 연수가 끝난 뒤 이름 없이 여기에 실려요.`);
   return el('div', { class: 'result' }, el('div', { class: 'r-head' }, `${b.title} · ${list.length}개`), el('div', { class: 'wall' }, list.map((t) => el('div', { class: 'post' }, t))));
 }
 function blockNode(b) {
